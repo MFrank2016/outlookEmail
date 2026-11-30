@@ -693,6 +693,31 @@ def api_export_selected_accounts():
             }
         )
 
+    if account_ids:
+        export_payload = build_selected_account_export_content(account_ids)
+        total_count = export_payload['total_count']
+
+        if total_count == 0:
+            return jsonify({'success': False, 'error': '选中的账号不存在或没有可导出的邮箱账号'})
+
+        log_audit(
+            'export',
+            'selected_accounts',
+            ','.join(map(str, export_payload['account_ids'])),
+            f"导出选中的 {total_count} 个账号"
+        )
+
+        filename = f"selected_accounts_{datetime.now().strftime('%Y%m%d_%H%M%S')}.txt"
+        encoded_filename = quote(filename)
+
+        return Response(
+            export_payload['content'],
+            mimetype='text/plain; charset=utf-8',
+            headers={
+                'Content-Disposition': f"attachment; filename*=UTF-8''{encoded_filename}"
+            }
+        )
+
     if not group_ids:
         return jsonify({'success': False, 'error': '请选择要导出的分组'})
 
