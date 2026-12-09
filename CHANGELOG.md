@@ -62,7 +62,11 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Security
 - 将 DOMPurify 3.4.17 纳入本地静态资源，并用于主界面和邮件分享页，避免邮件正文净化脚本依赖 CDN（#108）。
 
-## [3.0.30] - 2026-11-06
+## [3.0.30] - 2026-11-07
+
+### Changed
+- 导出账号文件默认不再要求二次验证：`EXPORT_VERIFY_ENABLED` 未设置或不为 `1` 时，4 个导出接口无需 `verify_token` 即可直接导出。
+- 新增环境变量 `EXPORT_VERIFY_ENABLED`，设为 `1` 时恢复原有行为：导出前仍需通过 `/api/export/verify` 换取一次性 token。
 
 ### Fixed
 - 修复 IMAP 邮件删除后列表主题与详情错配，以及旧序列号可能误删其他邮件的问题（#105）；列表统一返回 UID，服务器提供 UIDVALIDITY 时一并绑定，详情、原始邮件、附件、已读和删除操作不再将同一个数字在 UID 与序列号之间回退。
@@ -72,6 +76,7 @@ The format is based on Keep a Changelog, and this project follows Semantic Versi
 ### Important
 - IMAP 邮件 ID 在服务器提供 UIDVALIDITY 时为 `imap:<UIDVALIDITY>:<UID>`。API 客户端须重新获取列表并原样传回 ID，不能将旧序列号改标为 UID；账号、授权信息和远程邮件不受影响。
 - 不支持 SORT 的服务器需要额外扫描时间元数据，大邮箱的受限分享校验可能更慢；回退扫描共用当前 IMAP 超时预算，数据不完整、响应超限或超时时继续拒绝访问，不会自动改为不限量。
+- 默认关闭导出二次验证会降低导出操作的门槛，公开部署时建议设置 `EXPORT_VERIFY_ENABLED=1`。
 
 ## [3.0.29] - 2026-11-06
 
