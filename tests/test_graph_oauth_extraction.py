@@ -560,7 +560,7 @@ class GraphOauthRouteTests(unittest.TestCase):
             web_outlook_app.replace_account_aliases(
                 account['id'], 'preserve@example.com', ['alias@example.com']
             )
-            tag_id = web_outlook_app.add_tag('业务标签', '#abc')
+            tag_id = web_outlook_app.add_tag('业务标签', '#aabbcc')
             db = web_outlook_app.get_db()
             db.execute(
                 'INSERT INTO account_tags (account_id, tag_id) VALUES (?, ?)',
@@ -602,7 +602,7 @@ class GraphOauthRouteTests(unittest.TestCase):
         with self.app.app_context():
             group_id = web_outlook_app.add_group('授权目标分组')
             self.assertIsNotNone(group_id)
-            tag_id = web_outlook_app.add_tag('授权标签', '#789')
+            tag_id = web_outlook_app.add_tag('授权标签', '#778899')
             self.assertIsNotNone(tag_id)
             created = web_outlook_app.add_upload_account(
                 'create-prefs@example.com',
@@ -617,9 +617,9 @@ class GraphOauthRouteTests(unittest.TestCase):
 
             keep_group_id = web_outlook_app.add_group('保留分组')
             self.assertIsNotNone(keep_group_id)
-            keep_tag_id = web_outlook_app.add_tag('保留标签', '#abc')
+            keep_tag_id = web_outlook_app.add_tag('保留标签', '#aabbcc')
             self.assertIsNotNone(keep_tag_id)
-            upload_tag_id = web_outlook_app.add_tag('不应覆盖标签', '#def')
+            upload_tag_id = web_outlook_app.add_tag('不应覆盖标签', '#ddeeff')
             self.assertIsNotNone(upload_tag_id)
             existing_upload = web_outlook_app.add_upload_account(
                 'keep-prefs@example.com',

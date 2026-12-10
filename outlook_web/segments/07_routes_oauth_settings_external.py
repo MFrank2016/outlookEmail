@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -130,6 +131,24 @@ def update_account_authorization_for_reauth(account_id: int, client_id: str, ref
         return False
 
 
+def verify_oauth_state(redirected_url: str) -> tuple[bool, str]:
+    expected_state = session.get('oauth_state')
+    if not expected_state:
+        return False, '授权状态已失效，请重新获取授权链接'
+    import urllib.parse
+
+    try:
+        parsed_url = urllib.parse.urlparse(str(redirected_url or '').strip())
+        actual_state = urllib.parse.parse_qs(parsed_url.query).get('state', [''])[0]
+    except Exception:
+        actual_state = ''
+    if not actual_state or not secrets.compare_digest(
+        str(actual_state).encode('utf-8'), str(expected_state).encode('utf-8')
+    ):
+        return False, '授权状态校验失败，请重新授权'
+    return True, expected_state
+
+
 @app.route('/api/oauth/auth-url', methods=['GET'])
 @login_required
 def api_get_oauth_auth_url():
@@ -137,13 +156,15 @@ def api_get_oauth_auth_url():
     import urllib.parse
 
     base_auth_url = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"
+    oauth_state = secrets.token_urlsafe(32)
+    session['oauth_state'] = oauth_state
     params = {
         "client_id": OAUTH_CLIENT_ID,
         "response_type": "code",
         "redirect_uri": OAUTH_REDIRECT_URI,
         "response_mode": "query",
         "scope": " ".join(OAUTH_SCOPES),
-        "state": "12345"
+        "state": oauth_state
     }
     auth_url = f"{base_auth_url}?{urllib.parse.urlencode(params)}"
 
@@ -160,6 +181,10 @@ def api_get_oauth_auth_url():
 def api_exchange_oauth_token():
     """使用授权码换取 Refresh Token"""
     data = request.get_json(silent=True) or {}
+    state_ok, state_error = verify_oauth_state(data.get('redirected_url', ''))
+    if not state_ok:
+        return jsonify({'success': False, 'error': state_error}), 400
+    session.pop('oauth_state', None)
     token_result = exchange_oauth_code_for_tokens(data.get('redirected_url', ''))
     return jsonify(token_result)
 
@@ -204,6 +229,10 @@ def api_reauthorize_account(account_id):
         }), 400
 
     data = request.get_json(silent=True) or {}
+    state_ok, state_error = verify_oauth_state(data.get('redirected_url', ''))
+    if not state_ok:
+        return jsonify({'success': False, 'error': state_error}), 400
+    session.pop('oauth_state', None)
     token_result = exchange_oauth_code_for_tokens(data.get('redirected_url', ''))
     if not token_result.get('success'):
         return jsonify({
@@ -604,6 +633,7 @@ def api_get_settings():
             settings['login_password_masked'] = pwd[0] + '*' * (len(pwd) - 2) + pwd[-1]
         else:
             settings['login_password_masked'] = '*' * len(pwd)
+    settings.pop('login_password', None)
     # 返回解密后的对外 API Key
     settings['external_api_key'] = get_external_api_key()
     # 返回对外 API Key 权限级别（未配置时默认 readonly）
@@ -1674,6 +1704,24 @@ def api_update_outlook_upload_account(account_id):
     if status == 'invalid':
         return jsonify({'success': False, 'error': '邮箱格式无效'}), 400
     return jsonify({'success': False, 'error': '修改失败'}), 400
+
+
+@app.route('/api/outlook-upload-accounts/<int:account_id>/password', methods=['GET'])
+@login_required
+def api_get_outlook_upload_account_password(account_id):
+    """按需返回外部上传账号的明文密码。"""
+    db = get_db()
+    row = db.execute(
+        'SELECT id, password FROM outlook_upload_accounts WHERE id = ?',
+        (account_id,)
+    ).fetchone()
+    if not row:
+        return jsonify({'success': False, 'error': '账号不存在'}), 404
+    try:
+        password = get_upload_account_plain_password(row)
+    except RuntimeError:
+        return jsonify({'success': False, 'error': '密码解密失败'}), 500
+    return jsonify({'success': True, 'password': password})
 
 
 @app.route('/api/outlook-upload-accounts/<int:account_id>', methods=['DELETE'])

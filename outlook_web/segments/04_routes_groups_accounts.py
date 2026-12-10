@@ -17,9 +17,7 @@ def login():
     if request.method == 'POST':
         try:
             # 获取客户端 IP
-            client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-            if client_ip:
-                client_ip = client_ip.split(',')[0].strip()
+            client_ip = request.remote_addr
 
             # 检查速率限制
             allowed, remaining_time = check_rate_limit(client_ip)
@@ -97,9 +95,7 @@ def normalize_extension_next_path(next_path: str) -> str:
 @csrf_exempt
 def api_extension_login():
     """浏览器扩展密码登录：返回一次性 Web 会话跳转地址。"""
-    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-    if client_ip:
-        client_ip = client_ip.split(',')[0].strip()
+    client_ip = request.remote_addr
 
     allowed, remaining_time = check_rate_limit(client_ip)
     if not allowed:
@@ -283,6 +279,10 @@ def api_add_group():
     name = sanitize_input(data.get('name', '').strip(), max_length=100)
     description = sanitize_input(data.get('description', ''), max_length=500)
     color = data.get('color', '#1a1a1a')
+    try:
+        color = normalize_group_color(color)
+    except ValueError:
+        return jsonify({'success': False, 'error': '颜色值无效'}), 400
     proxy_url = data.get('proxy_url', '').strip()
     fallback_proxy_url_1 = data.get('fallback_proxy_url_1', '').strip()
     fallback_proxy_url_2 = data.get('fallback_proxy_url_2', '').strip()
@@ -317,6 +317,10 @@ def api_update_group(group_id):
     name = sanitize_input(data.get('name', '').strip(), max_length=100)
     description = sanitize_input(data.get('description', ''), max_length=500)
     color = data.get('color', '#1a1a1a')
+    try:
+        color = normalize_group_color(color)
+    except ValueError:
+        return jsonify({'success': False, 'error': '颜色值无效'}), 400
     proxy_url = data.get('proxy_url', '').strip()
     fallback_proxy_url_1 = data.get('fallback_proxy_url_1', '').strip()
     fallback_proxy_url_2 = data.get('fallback_proxy_url_2', '').strip()
@@ -658,9 +662,7 @@ def api_export_selected_accounts():
             return jsonify({'success': False, 'error': '验证已过期，请重新验证', 'need_verify': True}), 401
 
         # 可选：验证 IP 一致性（增强安全性）
-        client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-        if client_ip:
-            client_ip = client_ip.split(',')[0].strip()
+        client_ip = request.remote_addr
         # 注意：由于 Cloudflare 可能使用不同边缘节点，IP 可能变化，暂不强制验证
         # if token_data['ip'] != client_ip:
         #     return jsonify({'success': False, 'error': 'IP 不匹配', 'need_verify': True}), 401
@@ -743,9 +745,7 @@ def api_generate_export_verify_token():
     verify_token = secrets.token_urlsafe(32)
     
     # 使用 IP + 时间戳 作为用户标识（因为 session cookie 可能不可靠）
-    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr)
-    if client_ip:
-        client_ip = client_ip.split(',')[0].strip()
+    client_ip = request.remote_addr
     
     # 存储到内存字典（设置5分钟过期）
     import time
@@ -1678,6 +1678,10 @@ def api_add_tag():
     data = request.json
     name = sanitize_input(data.get('name', '').strip(), max_length=50)
     color = data.get('color', '#1a1a1a')
+    try:
+        color = normalize_group_color(color)
+    except ValueError:
+        return jsonify({'success': False, 'error': '颜色值无效'}), 400
 
     if not name:
         return jsonify({'success': False, 'error': '标签名称不能为空'})

@@ -523,7 +523,7 @@
             }
 
             container.innerHTML = tags.map(tag => {
-                const color = tag.color || '#9ca3af';
+                const color = escapeHtml(tag.color || '#9ca3af');
                 let bgStyle = '';
                 if (color.startsWith('#')) {
                     bgStyle = `--dot-color: ${color}; --tag-bg: ${color}15; --tag-color: ${color}; --tag-border: ${color}40;`;

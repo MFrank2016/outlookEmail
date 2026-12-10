@@ -319,8 +319,8 @@ class OutlookUploadDataLayerTests(unittest.TestCase):
         with self.app.app_context():
             group_id = web_outlook_app.add_group('上传目标分组')
             self.assertIsNotNone(group_id)
-            tag_a = web_outlook_app.add_tag('上传标签A', '#111')
-            tag_b = web_outlook_app.add_tag('上传标签B', '#222')
+            tag_a = web_outlook_app.add_tag('上传标签A', '#111111')
+            tag_b = web_outlook_app.add_tag('上传标签B', '#222222')
             self.assertIsNotNone(tag_a)
             self.assertIsNotNone(tag_b)
 
@@ -847,9 +847,9 @@ class OutlookUploadFrontendStructureTests(unittest.TestCase):
         js = (ROOT_DIR / 'static' / 'js' / 'index' / '12-outlook-upload-accounts.js').read_text(encoding='utf-8')
 
         self.assertIn('toggleUploadAccountPasswordVisibility', js)
-        self.assertIn('data-upload-account-password', js)
-        self.assertIn('data-upload-account-password="${escapeHtml(plainPassword)}"', js)
-        self.assertNotIn('/password`', js)
+        self.assertIn('data-password-account-id', js)
+        self.assertNotIn('data-upload-account-password', js)
+        self.assertIn('/password`', js)
         self.assertIn('upload-accounts-password-mask', js)
         self.assertIn('aria-label="显示密码"', js)
         self.assertIn("'隐藏密码'", js)
@@ -949,7 +949,7 @@ class OutlookUploadBatchDeleteRouteTests(unittest.TestCase):
     def test_add_upload_account_route_accepts_group_tags_proxy(self):
         with self.app.app_context():
             group_id = web_outlook_app.add_group('路由目标分组')
-            tag_id = web_outlook_app.add_tag('路由标签', '#333')
+            tag_id = web_outlook_app.add_tag('路由标签', '#333333')
             self.assertIsNotNone(group_id)
             self.assertIsNotNone(tag_id)
 

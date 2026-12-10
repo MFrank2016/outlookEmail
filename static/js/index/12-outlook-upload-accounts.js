@@ -304,13 +304,13 @@
             if (!item || !item.has_password) {
                 return '-';
             }
-            const plainPassword = typeof item.password === 'string' ? item.password : '';
-            const maskedPassword = getUploadAccountPasswordMask(item.password_length || plainPassword.length);
+            const maskedPassword = getUploadAccountPasswordMask(item.password_length);
             return `
                 <span class="upload-accounts-password" data-password-visible="false">
                     <span class="upload-accounts-password-text upload-accounts-password-mask">${escapeHtml(maskedPassword)}</span>
                     <button class="upload-accounts-password-toggle" type="button"
-                        data-upload-account-password="${escapeHtml(plainPassword)}"
+                        data-password-account-id="${escapeHtml(String(item.id ?? ''))}"
+                        data-password-length="${escapeHtml(String(item.password_length || 0))}"
                         aria-label="显示密码" title="显示密码">
                         ${getUploadAccountEyeIcon(true)}
                     </button>
@@ -408,7 +408,7 @@
                         || graphAuthState.running
                         || uploadAccountsState.batchAuthRunning;
                     const authBtn = `<button class="btn btn-sm btn-primary" type="button" style="width: 80px;" ${editDisabled ? 'disabled' : ''} data-graph-auth-account-id="${escapeHtml(String(itemId))}" data-graph-auth-email="${escapeHtml(itemEmail)}" data-graph-auth-password-length="${escapeHtml(String(item.password_length || 0))}">${authBtnLabel}</button>`;
-                    const editBtn = `<button class="btn btn-sm btn-secondary" type="button" ${editDisabled ? 'disabled' : ''} onclick="enterRowEditMode(${escapeHtml(String(itemId))}, '${escapeHtml(itemEmail)}', '${escapeHtml(itemRemark)}')">修改</button>`;
+                    const editBtn = `<button class="btn btn-sm btn-secondary" type="button" ${editDisabled ? 'disabled' : ''} onclick="enterRowEditMode(${Number(itemId)})">修改</button>`;
                     const deleteBtn = `<button class="btn btn-sm btn-danger" type="button" ${editDisabled ? 'disabled' : ''} data-delete-account-id="${escapeHtml(String(itemId))}" data-delete-account-email="${escapeHtml(itemEmail)}">删除</button>`;
                     return `
                         <tr>
@@ -449,25 +449,48 @@
             syncUploadAccountsPageSizeSelect();
         }
 
-        function toggleUploadAccountPasswordVisibility(button) {
+        async function toggleUploadAccountPasswordVisibility(button) {
             const wrapper = button.closest('.upload-accounts-password');
             const textEl = wrapper ? wrapper.querySelector('.upload-accounts-password-text') : null;
             if (!wrapper || !textEl) return;
 
             const isVisible = wrapper.dataset.passwordVisible === 'true';
-            const plainPassword = button.dataset.uploadAccountPassword || '';
-            const maskedPassword = getUploadAccountPasswordMask(plainPassword.length);
+            if (isVisible) {
+                const maskedPassword = getUploadAccountPasswordMask(button.dataset.passwordLength);
+                wrapper.dataset.passwordVisible = 'false';
+                textEl.textContent = maskedPassword;
+                textEl.classList.add('upload-accounts-password-mask');
+                button.setAttribute('aria-label', '显示密码');
+                button.setAttribute('title', '显示密码');
+                button.innerHTML = getUploadAccountEyeIcon(true);
+                return;
+            }
 
-            wrapper.dataset.passwordVisible = isVisible ? 'false' : 'true';
-            textEl.textContent = isVisible ? maskedPassword : plainPassword;
-            textEl.classList.toggle('upload-accounts-password-mask', isVisible);
-            button.setAttribute('aria-label', isVisible ? '显示密码' : '隐藏密码');
-            button.setAttribute('title', isVisible ? '显示密码' : '隐藏密码');
-            button.innerHTML = getUploadAccountEyeIcon(isVisible);
+            const accountId = button.dataset.passwordAccountId;
+            if (!accountId) return;
+            button.disabled = true;
+            try {
+                const response = await fetch(`/api/outlook-upload-accounts/${encodeURIComponent(accountId)}/password`);
+                const data = await response.json();
+                if (!data.success) {
+                    handleApiError(data, '获取密码失败');
+                    return;
+                }
+                wrapper.dataset.passwordVisible = 'true';
+                textEl.textContent = data.password;
+                textEl.classList.remove('upload-accounts-password-mask');
+                button.setAttribute('aria-label', '隐藏密码');
+                button.setAttribute('title', '隐藏密码');
+                button.innerHTML = getUploadAccountEyeIcon(false);
+            } catch (error) {
+                showToast('获取密码失败', 'error');
+            } finally {
+                button.disabled = false;
+            }
         }
 
         document.addEventListener('click', (event) => {
-            const button = event.target.closest('[data-upload-account-password]');
+            const button = event.target.closest('[data-password-account-id]');
             if (!button) return;
             toggleUploadAccountPasswordVisibility(button);
         });
@@ -706,7 +729,7 @@
 
         // ==================== 修改上传账号 ====================
 
-        function enterRowEditMode(accountId, email, remark) {
+        function enterRowEditMode(accountId) {
             if (uploadAccountsState.editingRowId !== null) {
                 showToast('请先完成当前编辑', 'warning');
                 return;

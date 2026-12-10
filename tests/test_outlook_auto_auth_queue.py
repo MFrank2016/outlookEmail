@@ -237,7 +237,7 @@ class OutlookAutoAuthQueueTests(unittest.TestCase):
         with self.app.app_context():
             group_id = web_outlook_app.add_group('自动授权分组')
             self.assertIsNotNone(group_id)
-            tag_id = web_outlook_app.add_tag('自动授权标签', '#456')
+            tag_id = web_outlook_app.add_tag('自动授权标签', '#445566')
             self.assertIsNotNone(tag_id)
             self.assertTrue(web_outlook_app.add_account(
                 'copy-meta@outlook.com',

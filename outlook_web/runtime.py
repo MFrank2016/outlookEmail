@@ -76,6 +76,8 @@ def resolve_secret_key() -> str | None:
 
     generated = secrets.token_hex(32)
     secret_key_path.write_text(generated, encoding="utf-8")
+    if os.name != 'nt':
+        os.chmod(secret_key_path, 0o600)
     return generated
 
 

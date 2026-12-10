@@ -3377,6 +3377,8 @@ def normalize_git_skin_url(value: str) -> str:
         raise SkinValidationError('请输入 Git 仓库地址')
     if len(git_url) > 1000 or git_url.startswith('-') or '\n' in git_url or '\r' in git_url:
         raise SkinValidationError('Git 仓库地址无效')
+    if not (git_url.lower().startswith('https://') or re.fullmatch(r'git@[A-Za-z0-9.-]+:.+', git_url)):
+        raise SkinValidationError('Git 仓库地址仅支持 https:// 或 git@host:path 形式')
     return git_url
 
 

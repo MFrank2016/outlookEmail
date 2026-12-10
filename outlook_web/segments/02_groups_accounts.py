@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
@@ -21,6 +22,13 @@ MAX_GROUP_LEVEL = 3
 DEFAULT_GROUP_ID = 1
 TEMP_GROUP_NAME = '临时邮箱'
 _UNSET_PARENT = object()
+
+
+def normalize_group_color(color: Any) -> str:
+    value = str(color or '').strip()
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+        raise ValueError('颜色值无效')
+    return value
 
 
 def normalize_group_parent_id(parent_id: Any) -> Optional[int]:
@@ -304,6 +312,7 @@ def add_group(name: str, description: str = '', color: str = '#1a1a1a',
               fallback_proxy_url_2: str = '', sort_position: Optional[int] = None,
               parent_id: Optional[int] = None) -> Optional[int]:
     """添加分组"""
+    color = normalize_group_color(color)
     db = get_db()
     try:
         normalized_parent_id = normalize_group_parent_id(parent_id)
@@ -338,6 +347,7 @@ def update_group(group_id: int, name: str, description: str, color: str,
                  fallback_proxy_url_2: str = '', sort_position: Optional[int] = None,
                  parent_id: Any = _UNSET_PARENT) -> bool:
     """更新分组"""
+    color = normalize_group_color(color)
     db = get_db()
     try:
         current = db.execute('SELECT * FROM groups WHERE id = ?', (group_id,)).fetchone()
@@ -922,6 +932,7 @@ def normalize_tag_ids_input(tag_ids: Any) -> List[int]:
 
 def add_tag(name: str, color: str) -> Optional[int]:
     """添加标签"""
+    color = normalize_group_color(color)
     db = get_db()
     try:
         cursor = db.execute(
@@ -1926,7 +1937,6 @@ def serialize_upload_account_row(row: Any, tags: Optional[List[Dict]] = None) ->
     return {
         'id': data.get('id'),
         'email': data.get('email') or '',
-        'password': plain_password,
         'has_password': bool(plain_password),
         'password_length': len(plain_password),
         'is_authorized': bool(data.get('is_authorized')),

@@ -363,7 +363,7 @@
                           onclick="handleGroupClick(event, ${group.id})">
                         <div class="group-row-1">
                             ${hasChildren && !isTempGroup ? `<button type="button" class="group-toggle ${collapsed ? 'collapsed' : ''}" onclick="toggleGroupCollapsed(event, ${group.id})" title="${collapsed ? '展开' : '折叠'}">▾</button>` : '<span class="group-toggle-spacer"></span>'}
-                            <div class="group-color" style="background-color: ${group.color || '#666'}"></div>
+                            <div class="group-color" style="background-color: ${escapeHtml(group.color || '#666')}"></div>
                             <span class="group-name">${escapeHtml(groupName)}${isTempGroup ? ' ⚡' : ''}</span>
                             <span class="group-count">${count || 0}</span>
                             <div class="group-actions">
@@ -1410,7 +1410,7 @@
             const canRemoveTags = Number.isFinite(Number(accountId)) && Number(accountId) > 0;
 
             let html = visibleTags.map(tag => `
-                <span class="account-status-pill tag" style="--pill-accent: ${tag.color}">
+                <span class="account-status-pill tag" style="--pill-accent: ${escapeHtml(tag.color)}">
                     ${escapeHtml(tag.name)}
                     ${canRemoveTags ? `<span class="tag-delete-btn" onclick="handleRemoveAccountTag(event, ${Number(accountId)}, ${Number(tag.id)}, '${escapeHtml(tag.name)}')">&times;</span>` : ''}
                 </span>
