@@ -204,19 +204,20 @@ def enqueue_forwarding_event(db, route, message_id, received_at, payload, source
     address = forwarding_store.normalize_address(route['email_address'])
     identity = (route['source_type'], route['source_id'], address, str(message_id))
     old = db.execute('SELECT id FROM forwarding_events WHERE source_type=? AND source_id=? AND email_address=? AND message_id=?', identity).fetchone()
-    if old:
-        return old['id']
     channel_ids = [cid for cid in sorted(set(route['channel_ids']))
                    if received_at >= route['active_since'].get(cid, 0)
                    or route.get('replay_requested_at', 0) > 0 and route['replay_requested_at'] >= route['active_since'].get(cid, 0)]
     if not channel_ids:
-        return None
+        return old['id'] if old else None
     now = time.time()
-    inserted = db.execute('INSERT OR IGNORE INTO forwarding_events(source_type,source_id,email_address,message_id,received_at,source_name,group_id,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-                          (*identity, received_at, source_name, group_id, json.dumps(payload, ensure_ascii=False), now))
-    if not inserted.rowcount:
-        return db.execute('SELECT id FROM forwarding_events WHERE source_type=? AND source_id=? AND email_address=? AND message_id=?', identity).fetchone()['id']
-    event_id = inserted.lastrowid
+    payload_json = json.dumps(payload, ensure_ascii=False)
+    if old:
+        event_id = old['id']
+    else:
+        inserted = db.execute('INSERT OR IGNORE INTO forwarding_events(source_type,source_id,email_address,message_id,received_at,source_name,group_id,payload_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
+                              (*identity, received_at, source_name, group_id, payload_json, now))
+        event_id = inserted.lastrowid if inserted.rowcount else db.execute('SELECT id FROM forwarding_events WHERE source_type=? AND source_id=? AND email_address=? AND message_id=?', identity).fetchone()['id']
+    db.execute('UPDATE forwarding_events SET payload_json=? WHERE id=? AND payload_json IS NULL', (payload_json, event_id))
     for channel_id in channel_ids:
         channel = forwarding_store.get_channel(db, channel_id)
         if not channel:
@@ -242,7 +243,7 @@ def process_notification_delivery(db, delivery_id):
         return True, False, 0.0, False
     now = time.time()
     if state['status'] in ('blocked', 'sending') or state['next_attempt_at'] > now:
-        return False, True, 0.0, False
+        return False, False, 0.0, False
     channel = forwarding_store.get_channel(db, row['channel_id'])
     if not channel or not channel['enabled'] or channel['target_version'] != row['target_version']:
         reconcile_forwarding_deliveries(db, row['event_id'])

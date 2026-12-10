@@ -154,7 +154,7 @@ class ICloudStore:
                     self.db.execute('UPDATE icloud_accounts SET ' + ','.join(key + '=?' for key in keys) + ',config_version=config_version+? WHERE id=?',
                                     [item[key] for key in keys] + [int(changed), account_id])
                     if (item['region'], item['apple_id']) != (old['region'], old['apple_id']):
-                        self.db.execute("UPDATE icloud_sessions SET snapshot_enc='',state='signed_out',revision=revision+1,next_attempt=NULL WHERE account_id=?", (account_id,))
+                        self.db.execute("UPDATE icloud_sessions SET snapshot_enc='',state='signed_out',mode='login',revision=revision+1,next_attempt=NULL WHERE account_id=?", (account_id,))
                         self.db.execute("UPDATE icloud_hme_aliases SET state='removed' WHERE account_id=?", (account_id,))
                     elif credentials_changed:
                         self.db.execute("UPDATE icloud_sessions SET failures=0,next_attempt=NULL,last_error='',state=CASE WHEN state='manual_required' THEN 'signed_out' ELSE state END WHERE account_id=?", (account_id,))
@@ -273,7 +273,7 @@ class ICloudStore:
         with self.db:
             self.db.execute('UPDATE icloud_accounts SET config_version=config_version+1 WHERE id=?', (account_id,))
             if logout:
-                self.db.execute("UPDATE icloud_sessions SET snapshot_enc='',state='signed_out',revision=revision+1,failures=0,next_attempt=NULL,expires_at=NULL,last_error='' WHERE account_id=?", (account_id,))
+                self.db.execute("UPDATE icloud_sessions SET snapshot_enc='',state='signed_out',mode='login',revision=revision+1,failures=0,next_attempt=NULL,expires_at=NULL,last_error='' WHERE account_id=?", (account_id,))
         return self.account(account_id)
 
     def delete(self, account_id):

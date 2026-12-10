@@ -2471,6 +2471,16 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function delegatedEvent(event, currentTarget) {
+            return new Proxy(event, {
+                get(target, prop) {
+                    if (prop === 'currentTarget') return currentTarget;
+                    const value = Reflect.get(target, prop);
+                    return typeof value === 'function' ? value.bind(target) : value;
+                }
+            });
+        }
+
         function renderEmptyStateMarkup(icon, text, options = {}) {
             const {
                 allowHtml = false,

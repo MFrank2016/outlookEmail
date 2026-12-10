@@ -323,7 +323,7 @@ def test_failed_target_retries_after_due_and_keeps_success(client, monkeypatch):
     with patch.object(web, 'send_forward_feishu', side_effect=[True, False, True]) as send:
         assert web.process_notification_delivery(db, deliveries[0][0])[3]
         assert web.process_notification_delivery(db, deliveries[1][0])[1]
-        assert not web.process_notification_delivery(db, deliveries[1][0])[3]
+        assert not web.process_notification_delivery(db, deliveries[1][0])[1]
         assert send.call_count == 2
         due = db.execute('SELECT next_attempt_at FROM forwarding_deliveries WHERE id=?', (deliveries[1][0],)).fetchone()[0]
         monkeypatch.setattr(web.time, 'time', lambda: due + 1)
@@ -368,7 +368,7 @@ def test_parallel_duplicate_claim_has_one_network_sender(client):
         first = pool.submit(process)
         try:
             assert started.wait(3)
-            assert pool.submit(process).result(timeout=3)[1]
+            assert not pool.submit(process).result(timeout=3)[1]
         finally:
             release.set()
         assert first.result(timeout=3)[3]

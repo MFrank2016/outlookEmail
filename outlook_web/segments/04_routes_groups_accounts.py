@@ -2114,6 +2114,8 @@ def api_update_account(account_id):
     # 检查是否只更新状态
     if 'status' in data and len(data) == 1:
         # 只更新状态
+        if data['status'] not in ('active', 'inactive'):
+            return jsonify({'success': False, 'error': '账号状态只能是 active 或 inactive'}), 400
         return api_update_account_status(account_id, data['status'])
 
     current_account = get_account_by_id(account_id) or {}
@@ -2144,7 +2146,7 @@ def api_update_account(account_id):
     sort_order = parse_account_sort_order_input(data.get('sort_order')) if 'sort_order' in data else None
     remark = sanitize_input(data.get('remark', ''), max_length=200)
     status = data.get('status', 'active')
-    forward_enabled = bool(data.get('forward_enabled', False))
+    forward_enabled = bool(data.get('forward_enabled', current_account.get('forward_enabled', False)))
     proxy_url = str(data.get('proxy_url', current_account.get('proxy_url', '')) or '').strip()
     fallback_proxy_url_1 = str(
         data.get('fallback_proxy_url_1', current_account.get('fallback_proxy_url_1', '')) or ''

@@ -1437,6 +1437,7 @@ def api_upload_skin():
 
 
 @app.route('/api/skins/git/install', methods=['POST'])
+@api_key_write_required
 @login_required
 def api_install_git_skin():
     data = request.get_json(silent=True) or {}

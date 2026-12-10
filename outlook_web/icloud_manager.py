@@ -83,7 +83,7 @@ class ICloudManager:
                 session = store.session(account_id, channel)
                 if session['state'] in {'manual_required', 'verification_required'}:
                     continue
-                if session['state'] != 'connected' and not account['auto_login'] and session['mode'] != 'renew':
+                if session['state'] != 'connected' and not account['auto_login'] and not (session['mode'] == 'renew' and session['snapshot_enc']):
                     continue
                 when = session['next_attempt'] or self.clock()
                 self.scheduler.add_job(self.dispatch, 'date', run_date=datetime.fromtimestamp(max(self.clock(), when), timezone.utc),

@@ -140,7 +140,8 @@
                 const active = currentMethod === 'cloudflare-admin' && Number(currentCloudflareGlobalChannelId) === channelId;
                 return `
                 <div class="account-item cloudflare-global-account-item ${active ? 'active' : ''}"
-                     onclick="selectCloudflareGlobalMessages(event, ${channelId}, '${escapeJs(channelName)}')">
+                     data-cloudflare-channel-id="${channelId}"
+                     data-cloudflare-channel-name="${escapeHtml(channelName)}">
                     <div class="account-body">
                         <div class="account-title-row">
                             <div class="account-email-wrap">
@@ -158,7 +159,8 @@
             container.innerHTML = cloudflareGlobalEntry + filtered.map(email => `
                 <div class="account-item ${currentAccount === email.email ? 'active' : ''}"
                      data-account-id="${email.id}"
-                     onclick="handleAccountItemClick(event, '${escapeJs(email.email)}', true)">
+                     data-account-email="${escapeHtml(email.email)}"
+                     data-account-is-temp="true">
                     <input type="checkbox" class="account-select-checkbox" value="${email.id}"
                            data-account-email="${escapeHtml(email.email)}"
                            data-account-type="temp-email"
@@ -184,14 +186,37 @@
                     <div class="account-menu-wrap">
                         <button class="account-menu-trigger" type="button" data-account-menu-toggle="true" title="更多操作">⋯</button>
                         <div class="account-menu-panel">
-                            <button class="account-action-btn" type="button" onclick="event.stopPropagation(); closeAccountActionMenus(); copyEmail('${escapeJs(email.email)}')">复制邮箱</button>
-                            <button class="account-action-btn delete" type="button" onclick="event.stopPropagation(); closeAccountActionMenus(); deleteTempEmail('${escapeJs(email.email)}')">删除邮箱</button>
+                            <button class="account-action-btn" type="button" data-temp-email-action="copy" data-account-email="${escapeHtml(email.email)}">复制邮箱</button>
+                            <button class="account-action-btn delete" type="button" data-temp-email-action="delete" data-account-email="${escapeHtml(email.email)}">删除邮箱</button>
                         </div>
                     </div>
                 </div>
             `).join('');
             updateBatchActionBar();
         }
+
+        document.addEventListener('click', function (event) {
+            const cloudflareItem = event.target.closest?.('[data-cloudflare-channel-id]');
+            if (cloudflareItem) {
+                selectCloudflareGlobalMessages(
+                    delegatedEvent(event, cloudflareItem),
+                    Number(cloudflareItem.dataset.cloudflareChannelId),
+                    cloudflareItem.dataset.cloudflareChannelName || ''
+                );
+                return;
+            }
+
+            const tempAction = event.target.closest?.('[data-temp-email-action]');
+            if (!tempAction) return;
+            event.stopPropagation();
+            closeAccountActionMenus();
+            const email = tempAction.dataset.accountEmail || '';
+            if (tempAction.dataset.tempEmailAction === 'copy') {
+                copyEmail(email);
+            } else if (tempAction.dataset.tempEmailAction === 'delete') {
+                deleteTempEmail(email);
+            }
+        });
 
         // 生成临时邮箱（显示提供商选择弹窗）
         async function generateTempEmail() {

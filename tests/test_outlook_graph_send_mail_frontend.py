@@ -45,7 +45,8 @@ class OutlookGraphSendMailFrontendTests(unittest.TestCase):
         self.assertIn('selectAccount(email, accountId = 0)', self.accounts_js)
         self.assertIn('handleAccountItemClick(event, email, isTemp = false, accountId = 0)', self.groups_js)
         self.assertIn("selectAccount(email, accountId);", self.groups_js)
-        self.assertIn("onclick=\"handleAccountItemClick(event, '${escapeJs(acc.email)}', false, ${Number(acc.id) || 0})\"", self.groups_js)
+        self.assertIn('data-account-email="${escapeHtml(acc.email)}"', self.groups_js)
+        self.assertIn('data-account-is-temp="false"', self.groups_js)
 
     def test_compose_visibility_excludes_temp_imap_and_inactive_accounts(self):
         candidate_start = self.emails_js.index('function getGraphSendMailCandidate()')

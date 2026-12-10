@@ -2574,7 +2574,7 @@ def api_get_temp_email_messages(email_addr):
                 'from_address': from_addr,
                 'subject': msg.get('subject', '无主题'),
                 'content': msg.get('text', ''),
-                'html_content': msg.get('html', [''])[0] if isinstance(msg.get('html'), list) else (msg.get('html', '') or ''),
+                'html_content': (msg.get('html') or [''])[0] if isinstance(msg.get('html'), list) else (msg.get('html', '') or ''),
                 'has_html': bool(msg.get('html')),
                 'timestamp': int(datetime.fromisoformat(msg['createdAt'].replace('Z', '+00:00')).timestamp()) if msg.get('createdAt') else 0
             })
@@ -2689,7 +2689,7 @@ def api_get_temp_email_message_detail(email_addr, message_id):
         if detail:
             from_info = detail.get('from', {})
             from_addr = from_info.get('address', '') if isinstance(from_info, dict) else str(from_info)
-            html_content = detail.get('html', [''])[0] if isinstance(detail.get('html'), list) else (detail.get('html', '') or '')
+            html_content = (detail.get('html') or [''])[0] if isinstance(detail.get('html'), list) else (detail.get('html', '') or '')
             text_content = detail.get('text', '')
 
             # 更新本地缓存
@@ -2820,7 +2820,7 @@ def api_refresh_temp_email_messages(email_addr):
                     'from_address': from_addr,
                     'subject': msg.get('subject', '无主题'),
                     'content': msg.get('text', ''),
-                    'html_content': msg.get('html', [''])[0] if isinstance(msg.get('html'), list) else (msg.get('html', '') or ''),
+                    'html_content': (msg.get('html') or [''])[0] if isinstance(msg.get('html'), list) else (msg.get('html', '') or ''),
                     'has_html': bool(msg.get('html')),
                     'timestamp': int(datetime.fromisoformat(msg['createdAt'].replace('Z', '+00:00')).timestamp()) if msg.get('createdAt') else 0
                 })

@@ -490,6 +490,15 @@
             }
         }
 
+        document.addEventListener('click', function (event) {
+            const retryBtn = event.target.closest?.('[data-retry-account-id]');
+            if (!retryBtn) return;
+            retrySingleAccount(
+                Number(retryBtn.dataset.retryAccountId),
+                retryBtn.dataset.retryAccountEmail || ''
+            );
+        });
+
         function setRefreshDragSelection(checkbox) {
             if (!refreshModalState.selectionDragState || !checkbox) {
                 return;
@@ -831,7 +840,7 @@
                         <td class="refresh-account-status-cell">${renderRefreshStatusBadge(item.last_refresh_status, isRunning)}${rotationHtml}</td>
                         <td class="refresh-account-action">
                             ${canRetry
-                                ? `<button class="btn btn-sm btn-primary" type="button" onclick="retrySingleAccount(${item.id}, '${escapeJs(item.email)}')">重试</button>`
+                                ? `<button class="btn btn-sm btn-primary" type="button" data-retry-account-id="${item.id}" data-retry-account-email="${escapeHtml(item.email)}">重试</button>`
                                 : '<span class="refresh-account-time">-</span>'}
                         </td>
                     </tr>

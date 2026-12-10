@@ -784,7 +784,7 @@ def log_refresh_result(account_id: int, account_email: str, refresh_type: str, s
             db.commit()
         return True
     except Exception as e:
-        if should_commit or started_transaction:
+        if should_commit:
             try:
                 db.rollback()
             except Exception:

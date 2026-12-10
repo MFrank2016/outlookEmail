@@ -1512,6 +1512,31 @@
             }
         }
 
+        document.addEventListener('click', function (event) {
+            const errorBtn = event.target.closest?.('.account-error-btn[data-refresh-error]');
+            if (errorBtn) {
+                event.stopPropagation();
+                showRefreshError(
+                    Number(errorBtn.dataset.accountId),
+                    errorBtn.dataset.refreshError,
+                    errorBtn.dataset.accountEmail,
+                    errorBtn.dataset.accountType || 'outlook'
+                );
+                return;
+            }
+
+            if (event.target.closest?.('[data-temp-email-action]')) return;
+
+            const accountItem = event.target.closest?.('.account-item[data-account-email]');
+            if (!accountItem) return;
+            handleAccountItemClick(
+                delegatedEvent(event, accountItem),
+                accountItem.dataset.accountEmail,
+                accountItem.dataset.accountIsTemp === 'true',
+                Number(accountItem.dataset.accountId) || 0
+            );
+        });
+
         // 渲染邮箱列表
         function renderAccountList(accounts) {
             cancelAccountDrag();
@@ -1542,7 +1567,8 @@
             container.innerHTML = accounts.map(acc => `
                 <div class="account-item ${currentSortBy === 'manual' ? 'account-manual-sort' : ''} ${currentAccount === acc.email ? 'active' : ''} ${acc.status === 'inactive' ? 'inactive' : ''}"
                      data-account-id="${acc.id}"
-                     onclick="handleAccountItemClick(event, '${escapeJs(acc.email)}', false, ${Number(acc.id) || 0})">
+                     data-account-email="${escapeHtml(acc.email)}"
+                     data-account-is-temp="false">
                     <input type="checkbox" class="account-select-checkbox" value="${acc.id}" 
                            data-account-email="${escapeHtml(acc.email)}"
                            data-account-type="${escapeHtml(acc.account_type || 'outlook')}"
@@ -1705,7 +1731,7 @@
                 footerParts.push(`<span class="account-created-at" title="${escapeHtml(acc.created_at || '')}">${escapeHtml(formatAbsoluteDateTime(acc.created_at))}</span>`);
             }
             if (acc.last_refresh_status === 'failed') {
-                footerParts.push('<button class="account-error-btn" onclick="event.stopPropagation(); showRefreshError(' + acc.id + ', \'' + escapeJs(acc.last_refresh_error || '未知错误') + '\', \'' + escapeJs(acc.email) + '\', \'' + escapeJs(acc.account_type || 'outlook') + '\')">查看错误</button>');
+                footerParts.push('<button class="account-error-btn" data-account-id="' + escapeHtml(acc.id) + '" data-refresh-error="' + escapeHtml(acc.last_refresh_error || '未知错误') + '" data-account-email="' + escapeHtml(acc.email) + '" data-account-type="' + escapeHtml(acc.account_type || 'outlook') + '">查看错误</button>');
             }
             if (!footerParts.length) {
                 return '';
