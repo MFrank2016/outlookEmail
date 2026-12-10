@@ -1812,7 +1812,7 @@ def api_export_selected_upload_accounts():
             refresh_token = decrypt_data(str(row['refresh_token'] or ''))
         except RuntimeError:
             refresh_token = ''
-        lines.append(f"{email}----{password}----{client_id}----{refresh_token}")
+        lines.append(encode_account_string({'email': email, 'password': password, 'client_id': client_id, 'refresh_token': refresh_token}))
 
     content = '\n'.join(lines)
 

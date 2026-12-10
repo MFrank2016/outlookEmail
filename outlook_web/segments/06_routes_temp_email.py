@@ -1860,8 +1860,8 @@ def api_import_temp_emails():
 
         try:
             if provider == 'duckmail':
-                # DuckMail 格式：邮箱----密码
-                parts = line.split('----')
+                # DuckMail 格式：邮箱、密码，兼容旧格式 邮箱----密码
+                parts = decode_account_string_parts(line, ['email', 'password']) or [part.strip() for part in line.split('----')]
                 if len(parts) >= 2:
                     email_addr = parts[0].strip()
                     duckmail_password = parts[1].strip()

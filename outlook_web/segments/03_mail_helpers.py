@@ -650,11 +650,26 @@ def get_with_proxy_fallback(url: str, *, proxy_url: str = None,
     )
 
 
+class _ProxiedIMAP4_SSL(imaplib.IMAP4_SSL):
+    def __init__(self, host, port=imaplib.IMAP4_SSL_PORT, *, proxy_config=None, **kwargs):
+        self._proxy_config = proxy_config
+        super().__init__(host, port, **kwargs)
+
+    def _create_socket(self, timeout):
+        proxy_type, proxy_host, proxy_port, username, password, rdns = self._proxy_config
+        sock = socks.socksocket()
+        sock.set_proxy(proxy_type, proxy_host, proxy_port, rdns=rdns, username=username, password=password)
+        if timeout is not None:
+            sock.settimeout(timeout)
+        sock.connect((self.host, self.port))
+        return self.ssl_context.wrap_socket(sock, server_hostname=self.host)
+
+
 @contextmanager
 def proxy_socket_context(proxy_url: str):
     if not proxy_url or not socks:
         log_outbound_proxy_usage('IMAP socket', proxy_url or '')
-        yield
+        yield imaplib.IMAP4_SSL
         return
 
     parsed = urlparse(proxy_url)
@@ -669,7 +684,7 @@ def proxy_socket_context(proxy_url: str):
     proxy_type = proxy_type_map.get(scheme)
     if not proxy_type or not parsed.hostname or not parsed.port:
         log_outbound_proxy_usage('IMAP socket(无效代理,回退直连)', proxy_url)
-        yield
+        yield imaplib.IMAP4_SSL
         return
 
     username = unquote(parsed.username) if parsed.username else None
@@ -678,23 +693,12 @@ def proxy_socket_context(proxy_url: str):
     username, password = resolve_socks_proxy_auth(username, password)
     rdns = scheme == 'socks5h'
     log_outbound_proxy_usage('IMAP socket', proxy_url)
+    proxy_config = (proxy_type, parsed.hostname, parsed.port, username, password, rdns)
 
-    with proxy_socket_lock:
-        original_socket = socket.socket
-        try:
-            socks.set_default_proxy(
-                proxy_type,
-                parsed.hostname,
-                parsed.port,
-                username=username,
-                password=password,
-                rdns=rdns
-            )
-            socket.socket = socks.socksocket
-            yield
-        finally:
-            socket.socket = original_socket
-            socks.set_default_proxy()
+    def create_connection(host, port, **kwargs):
+        return _ProxiedIMAP4_SSL(host, port, proxy_config=proxy_config, **kwargs)
+
+    yield create_connection
 
 
 def _get_access_token_graph_result_core(client_id: str, refresh_token: str, proxy_url: str = None,
@@ -1641,8 +1645,8 @@ def get_emails_imap_with_server(account: str, client_id: str, refresh_token: str
         access_token = token_result.get("access_token")
 
         with imap_timed_stage(timing, 'connect'):
-            with proxy_socket_context(proxy_url):
-                connection = imaplib.IMAP4_SSL(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
+            with proxy_socket_context(proxy_url) as imap_connection_class:
+                connection = imap_connection_class(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={account}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         with imap_timed_stage(timing, 'login'):
             connection.authenticate('XOAUTH2', lambda x: auth_string)
@@ -1751,8 +1755,8 @@ def get_raw_email_imap(account: str, client_id: str, refresh_token: str, message
 
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={account}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         connection.authenticate('XOAUTH2', lambda x: auth_string)
 
@@ -1840,8 +1844,8 @@ def _get_email_detail_imap_result_once(account: str, client_id: str, refresh_tok
     access_token = token_result.get('access_token')
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={account}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         try:
             connection.authenticate('XOAUTH2', lambda x: auth_string)
@@ -2195,14 +2199,14 @@ def create_imap_connection(imap_host: str, imap_port: int = 993, proxy_url: str 
     if not host:
         raise ValueError('IMAP host 不能为空')
     try:
-        with proxy_socket_context(proxy_url):
-            return imaplib.IMAP4_SSL(host, port, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            return imap_connection_class(host, port, timeout=IMAP_TIMEOUT)
     except TypeError:
         old_timeout = socket.getdefaulttimeout()
         socket.setdefaulttimeout(IMAP_TIMEOUT)
         try:
-            with proxy_socket_context(proxy_url):
-                return imaplib.IMAP4_SSL(host, port)
+            with proxy_socket_context(proxy_url) as imap_connection_class:
+                return imap_connection_class(host, port)
         finally:
             socket.setdefaulttimeout(old_timeout)
 
@@ -2892,8 +2896,8 @@ def mark_emails_read_imap_batch(email_addr: str, client_id: str, refresh_token: 
 
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={email_addr}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         connection.authenticate('XOAUTH2', lambda x: auth_string)
         return mark_email_items_seen_imap(connection, items, 'outlook', default_mode='sequence')
@@ -3088,8 +3092,8 @@ def delete_emails_imap_batch(email_addr: str, client_id: str, refresh_token: str
 
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={email_addr}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         connection.authenticate('XOAUTH2', lambda x: auth_string)
         return delete_email_items_imap(connection, items, 'outlook', default_mode='sequence')
@@ -3406,8 +3410,8 @@ def move_emails_imap_batch(email_addr: str, client_id: str, refresh_token: str,
 
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(server, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={email_addr}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         connection.authenticate('XOAUTH2', lambda x: auth_string)
         return move_email_items_imap(
@@ -3999,8 +4003,8 @@ def download_email_attachment_imap_result(account: str, client_id: str, refresh_
 
     connection = None
     try:
-        with proxy_socket_context(proxy_url):
-            connection = imaplib.IMAP4_SSL(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
+        with proxy_socket_context(proxy_url) as imap_connection_class:
+            connection = imap_connection_class(IMAP_SERVER_NEW, IMAP_PORT, timeout=IMAP_TIMEOUT)
         auth_string = f"user={account}\1auth=Bearer {access_token}\1\1".encode('utf-8')
         connection.authenticate('XOAUTH2', lambda x: auth_string)
 

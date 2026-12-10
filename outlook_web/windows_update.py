@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -270,6 +271,16 @@ def select_release_asset(release_payload: Dict[str, Any], target_version: str) -
     assets = release_payload.get("assets") if isinstance(release_payload, dict) else None
     if not isinstance(assets, list):
         assets = []
+    checksum_name = f"{expected_name}.sha256"
+    checksum_url = ""
+    for asset in assets:
+        if not isinstance(asset, dict) or str(asset.get("name") or "") != checksum_name:
+            continue
+        checksum_url = str(asset.get("browser_download_url") or "").strip()
+        if checksum_url:
+            break
+    if not checksum_url:
+        raise WindowsUpdateError(f"检测到新版本，但 Windows 更新包校验文件 {checksum_name} 尚未发布，请稍后重试")
     for asset in assets:
         if not isinstance(asset, dict):
             continue
@@ -281,6 +292,7 @@ def select_release_asset(release_payload: Dict[str, Any], target_version: str) -
                 "name": expected_name,
                 "download_url": download_url,
                 "size": int(asset.get("size") or 0),
+                "checksum_url": checksum_url,
             }
     raise WindowsUpdateError(f"检测到新版本，但 Windows 更新包 {expected_name} 尚未发布，请稍后重试")
 
@@ -303,6 +315,37 @@ def resolve_release_asset(
     if not isinstance(payload, dict):
         raise WindowsUpdateError("GitHub Release 返回了无效数据")
     return select_release_asset(payload, target_version)
+
+
+def _parse_sha256_digest(text: str) -> str:
+    match = re.search(r"\b([0-9A-Fa-f]{64})\b", str(text or ""))
+    if match is None:
+        raise WindowsUpdateError("Windows 更新包校验文件内容无效")
+    return match.group(1).lower()
+
+
+def _verify_release_archive(
+    asset: Dict[str, Any],
+    paths: WindowsUpdatePaths,
+    request_headers: Optional[Dict[str, str]] = None,
+) -> None:
+    response = requests.get(
+        str(asset["checksum_url"]),
+        headers=dict(request_headers or {}),
+        allow_redirects=True,
+        timeout=DEFAULT_REQUEST_TIMEOUT,
+    )
+    try:
+        response.raise_for_status()
+        expected_digest = _parse_sha256_digest(response.text)
+    finally:
+        response.close()
+    digest = hashlib.sha256()
+    with paths.archive_part.open("rb") as archive_file:
+        for chunk in iter(lambda: archive_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != expected_digest:
+        raise WindowsUpdateError("Windows 更新包 SHA-256 校验失败，已停止升级")
 
 
 def _download_release_asset(
@@ -364,6 +407,7 @@ def _download_release_asset(
         raise WindowsUpdateError(
             f"Windows 更新包下载不完整：应为 {total_bytes} 字节，实际为 {downloaded_bytes} 字节"
         )
+    _verify_release_archive(asset, paths, request_headers=request_headers)
     os.replace(paths.archive_part, paths.archive)
     _update_state(
         downloaded_bytes=downloaded_bytes,

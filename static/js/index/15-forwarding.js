@@ -14,6 +14,14 @@ function usesNamedForwardingSettings() { return !!document.getElementById('sourc
 
 async function forwardingRequest(url, options = {}) {
     const response = await fetch(url, {...options, headers: {'Content-Type': 'application/json', ...(options.headers || {})}});
+    if (response.ok === false) {
+        let message = `请求失败 (${response.status})`;
+        try {
+            const errorData = await response.json();
+            message = errorData.error || errorData.message || message;
+        } catch {}
+        throw new Error(message);
+    }
     const data = await response.json();
     if (!data.success) throw new Error(data.error || data.message || '操作失败');
     return data;
@@ -645,6 +653,7 @@ const forwardingRuntimeFields = {
 
 async function loadForwardingRuntimeSettings() {
     const status = document.getElementById('forwardingRuntimeStatus');
+    const saveBtn = document.getElementById('saveForwardingRuntimeBtn');
     status.textContent = '正在加载运行设置…';
     try {
         const {settings} = await forwardingRequest('/api/settings');
@@ -652,8 +661,12 @@ async function loadForwardingRuntimeSettings() {
         document.getElementById('forwardExecutionMode').value = settings.forward_execution_mode === 'parallel' ? 'parallel' : 'serial';
         document.getElementById('forwardIncludeJunkemail').checked = String(settings.forward_include_junkemail) === 'true';
         syncForwardExecutionModeUI();
+        if (saveBtn) saveBtn.disabled = false;
         status.textContent = '';
-    } catch (error) { status.textContent = error.message || '运行设置加载失败，请重新打开页面重试'; }
+    } catch (error) {
+        status.textContent = error.message || '运行设置加载失败，请重新打开页面重试';
+        if (saveBtn) saveBtn.disabled = true;
+    }
 }
 
 async function saveForwardingRuntimeSettings(button) {

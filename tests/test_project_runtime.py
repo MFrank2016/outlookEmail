@@ -1782,8 +1782,13 @@ class ProjectRuntimeTests(unittest.TestCase):
         self.assertIn('text/plain', response.content_type)
         self.assertIn('upload_accounts_', response.headers.get('Content-Disposition', ''))
         lines = response.get_data(as_text=True).splitlines()
-        self.assertIn('upload-a@example.com----pass-aaa--------', lines)
-        self.assertIn('upload-b@example.com----pass-bbb--------', lines)
+        self.assertTrue(all(line.startswith('acct:') for line in lines))
+        self.assertEqual(
+            web_outlook_app.decode_account_string_parts(lines[0], ['email', 'password']),
+            ['upload-a@example.com', 'pass-aaa'])
+        self.assertEqual(
+            web_outlook_app.decode_account_string_parts(lines[1], ['email', 'password']),
+            ['upload-b@example.com', 'pass-bbb'])
         self.assertNotIn('upload-c@example.com----pass-ccc', '\n'.join(lines))
 
     def test_export_selected_upload_accounts_decrypts_refresh_token(self):

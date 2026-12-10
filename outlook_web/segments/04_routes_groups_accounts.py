@@ -83,7 +83,7 @@ def prune_extension_login_tokens():
 
 
 def normalize_extension_next_path(next_path: str) -> str:
-    value = str(next_path or '').strip()
+    value = str(next_path or '').strip().replace('\\', '/')
     if not value or not value.startswith('/') or value.startswith('//'):
         return '/'
     if '\r' in value or '\n' in value:
@@ -412,7 +412,7 @@ def append_temp_email_export_sections(lines: List[str], temp_emails: List[Dict[s
         lines.append('[duckmail]')
         for te in duckmail_list:
             duckmail_password = decrypt_data(te.get('duckmail_password', '')) if te.get('duckmail_password') else ''
-            lines.append(f"{te['email']}----{duckmail_password}")
+            lines.append(encode_account_string({'email': te['email'], 'password': duckmail_password}))
             exported_count += 1
 
     if cloudflare_list:
@@ -498,9 +498,9 @@ def format_account_export_line(account: Dict[str, Any]) -> str:
         provider = account.get('provider', 'custom')
         imap_password = account.get('imap_password', '')
         if provider == 'custom':
-            return f"{account['email']}----{imap_password}----{account.get('imap_host', '')}----{account.get('imap_port', 993)}"
-        return f"{account['email']}----{imap_password}"
-    return f"{account['email']}----{account.get('password', '')}----{account.get('client_id', '')}----{account.get('refresh_token', '')}"
+            return encode_account_string({'email': account['email'], 'password': imap_password, 'imap_host': account.get('imap_host', ''), 'imap_port': account.get('imap_port', 993)})
+        return encode_account_string({'email': account['email'], 'password': imap_password})
+    return encode_account_string({'email': account['email'], 'password': account.get('password', ''), 'client_id': account.get('client_id', ''), 'refresh_token': account.get('refresh_token', '')})
 
 
 def build_group_export_content(group_ids: List[int]) -> Dict[str, Any]:
@@ -616,7 +616,7 @@ def api_export_all_accounts():
     # 记录审计日志
     log_audit('export', 'all_accounts', None, f"导出所有账号，共 {len(accounts)} 个")
 
-    # 生成导出内容（格式：email----password----client_id----refresh_token）
+    # 生成导出内容（账号串为编码格式）
     lines = []
     for acc in accounts:
         line = format_account_export_line(acc)

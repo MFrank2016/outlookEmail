@@ -282,6 +282,7 @@
   }
 
   async function runAction(config, task, loadingText = '正在处理...') {
+    if (busy) return null;
     setBusy(true);
     getEl('panelStatus').textContent = loadingText;
     showMessage(loadingText);
@@ -942,6 +943,7 @@
 
   async function loadAccountEmails(config, email) {
     mailState.currentAccountEmail = email;
+    const requestAccount = email;
     const target = getEl('mailEmails');
     const folder = getEl('mailFolder')?.value || 'all';
     const keyword = valueOf('mailKeyword');
@@ -957,6 +959,7 @@
       subject_contains: subject,
       from_contains: from,
     }), { timeoutMs: 70000 });
+    if (requestAccount !== mailState.currentAccountEmail) return;
     const emails = Array.isArray(payload.emails) ? payload.emails : [];
     mailState.currentEmails = emails;
     target.innerHTML = `

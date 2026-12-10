@@ -1,12 +1,14 @@
 (function () {
     const token = document.body.dataset.shareToken || '';
     let currentFolder = 'inbox';
+    let pendingFolder = null;
     let currentEmails = [];
     let currentSkip = 0;
     let hasMore = false;
     let isLoading = false;
     let currentMethod = 'graph';
     let selectedEmailId = null;
+    let detailRequestSeq = 0;
     let isShareReady = false;
     let allowActions = false;
     // 不加载邮件中的远程图片：与主站共用同一个本机偏好，默认关闭
@@ -334,6 +336,7 @@
     async function loadEmails({ append = false } = {}) {
         if (!isShareReady || isLoading) return;
         isLoading = true;
+        const requestFolder = currentFolder;
 
         if (!append) {
             currentSkip = 0;
@@ -410,6 +413,11 @@
                 const searchInput = document.getElementById('emailSearchInput');
                 const isSearching = searchInput && searchInput.value.trim() !== '';
                 loadMoreBtn.hidden = isSearching || !hasMore;
+            }
+            if (pendingFolder !== null) {
+                const targetFolder = pendingFolder;
+                pendingFolder = null;
+                if (targetFolder !== requestFolder) loadEmails();
             }
         }
     }
@@ -592,6 +600,7 @@
 
     async function selectEmail(emailId) {
         if (!emailId) return;
+        const requestSeq = ++detailRequestSeq;
         selectedEmailId = emailId;
         
         // Update list active classes
@@ -626,8 +635,10 @@
             if (!email) throw new Error('未找到邮件对象');
             
             const data = await requestJson(buildDetailUrl(email));
+            if (requestSeq !== detailRequestSeq) return;
             renderEmailDetail(data.email || {});
         } catch (error) {
+            if (requestSeq !== detailRequestSeq) return;
             if (detailPanel) {
                 detailPanel.innerHTML = `
                     <div class="empty-state">
@@ -673,7 +684,12 @@
         const toggleBtn = document.getElementById('themeToggleBtn');
         if (!toggleBtn) return;
 
-        const savedTheme = localStorage.getItem('theme');
+        let savedTheme = null;
+        try {
+            savedTheme = localStorage.getItem('theme');
+        } catch {
+            savedTheme = null;
+        }
         const currentTheme = savedTheme || 'light';
         document.documentElement.setAttribute('data-theme', currentTheme);
 
@@ -923,6 +939,7 @@
         const folderBtn = event.target.closest('.folder-btn');
         if (folderBtn) {
             currentFolder = folderBtn.dataset.folder || 'inbox';
+            if (isLoading) pendingFolder = currentFolder;
             document.querySelectorAll('.folder-btn').forEach(btn => {
                 const isCurrentFolder = btn.dataset.folder === currentFolder;
                 btn.classList.toggle('active', isCurrentFolder);

@@ -23,15 +23,17 @@ jobs:
       - name: Resolve release context
         id: resolve
         shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ inputs.version }}"
+            VERSION="$INPUT_VERSION"
           else
             VERSION="${GITHUB_REF_NAME#v}"
           fi
 
-          if [ -z "$VERSION" ]; then
-            echo "::error::Unable to resolve release version."
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本号必须为 x.y.z 格式：$VERSION"
             exit 1
           fi
 
@@ -68,17 +70,24 @@ jobs:
       - name: Package release asset
         id: package
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ needs.resolve-release.outputs.version }}
         run: |
-          $version = "${{ needs.resolve-release.outputs.version }}"
+          $version = $env:RELEASE_VERSION
           $assetName = "OutlookEmail-windows-x64-$version.zip"
           Compress-Archive -Path "dist/OutlookEmail.exe", "README.md" -DestinationPath $assetName -Force
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $assetName).Hash.ToLowerInvariant()
+          "$hash  $assetName" | Set-Content -Path "$assetName.sha256" -Encoding ascii -NoNewline
           "asset_name=$assetName" >> $env:GITHUB_OUTPUT
+          "checksum_name=$assetName.sha256" >> $env:GITHUB_OUTPUT
 
       - name: Upload packaged executable
         uses: actions/upload-artifact@v6
         with:
           name: windows-exe
-          path: ${{ steps.package.outputs.asset_name }}
+          path: |
+            ${{ steps.package.outputs.asset_name }}
+            ${{ steps.package.outputs.checksum_name }}
 
   build-macos-dmg:
     needs: resolve-release
@@ -113,6 +122,7 @@ jobs:
         shell: bash
         env:
           OUTLOOK_EMAIL_MACOS_ARCH: ${{ matrix.arch }}
+          OUTLOOK_EMAIL_DMG_NAME: OutlookEmail-macos-${{ matrix.arch }}-${{ needs.resolve-release.outputs.version }}.dmg
         run: scripts/build-macos-dmg.sh
 
       - name: Verify macOS binary architecture
@@ -135,11 +145,22 @@ jobs:
               ;;
           esac
 
+      - name: Generate macOS DMG checksum
+        shell: bash
+        env:
+          MACOS_ARCH: ${{ matrix.arch }}
+          RELEASE_VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          dmg="OutlookEmail-macos-$MACOS_ARCH-$RELEASE_VERSION.dmg"
+          (cd dist && shasum -a 256 "$dmg" > "$dmg.sha256")
+
       - name: Upload macOS DMG
         uses: actions/upload-artifact@v6
         with:
           name: macos-dmg-${{ matrix.arch }}
-          path: dist/OutlookEmail-macos-${{ matrix.arch }}-${{ needs.resolve-release.outputs.version }}.dmg
+          path: |
+            dist/OutlookEmail-macos-${{ matrix.arch }}-${{ needs.resolve-release.outputs.version }}.dmg
+            dist/OutlookEmail-macos-${{ matrix.arch }}-${{ needs.resolve-release.outputs.version }}.dmg.sha256
 
   prepare-release:
     needs:
@@ -160,8 +181,10 @@ jobs:
 
       - name: Create and push tag
         if: ${{ github.event_name == 'workflow_dispatch' }}
+        env:
+          RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
         run: |
-          TAG="${{ needs.resolve-release.outputs.tag }}"
+          TAG="$RELEASE_TAG"
           HEAD_SHA="$(git rev-parse HEAD)"
 
           git config user.name "github-actions[bot]"
@@ -183,9 +206,12 @@ jobs:
       - name: Build release notes from changelog
         id: notes
         shell: bash
+        env:
+          RELEASE_VERSION: ${{ needs.resolve-release.outputs.version }}
+          RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
         run: |
-          VERSION="${{ needs.resolve-release.outputs.version }}"
-          TAG="${{ needs.resolve-release.outputs.tag }}"
+          VERSION="$RELEASE_VERSION"
+          TAG="$RELEASE_TAG"
           export VERSION TAG GITHUB_OUTPUT
           python3 - <<'PY'
           from pathlib import Path

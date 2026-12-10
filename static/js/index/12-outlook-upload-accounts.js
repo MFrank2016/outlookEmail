@@ -751,7 +751,7 @@
 
         async function saveRowEdit(accountId) {
             const email = document.getElementById(`edit-email-${accountId}`)?.value.trim();
-            const password = document.getElementById(`edit-password-${accountId}`)?.value.trim();
+            const password = document.getElementById(`edit-password-${accountId}`)?.value;
             const remark = document.getElementById(`edit-remark-${accountId}`)?.value.trim();
 
             if (!accountId) {

@@ -7,6 +7,7 @@
         }
 
         const backgroundMailboxSyncs = new Map();
+        let emailDetailRequestSeq = 0;
         const pendingNewMailSyncs = new Map();
         const BACKGROUND_MAIL_ERROR_MODAL_COOLDOWN_MS = 5 * 60 * 1000;
         let lastBackgroundMailErrorModal = { key: '', shownAt: 0 };
@@ -1608,6 +1609,7 @@
 
         // 选择邮件
         async function selectEmail(messageId, index) {
+            const requestSeq = ++emailDetailRequestSeq;
             currentEmailId = messageId;
             const selectedEmail = currentEmails.find(email => email.id === messageId);
             const requestFolder = currentFolder === 'all'
@@ -1647,6 +1649,8 @@
                     }
                 );
                 const data = await response.json();
+
+                if (requestSeq !== emailDetailRequestSeq) return;
 
                 if (data.success) {
                     currentEmailDetail = {
@@ -1692,6 +1696,7 @@
                     }
                 }
             } catch (error) {
+                if (requestSeq !== emailDetailRequestSeq) return;
                 const errorMessage = isTimeoutAbortError(error)
                     ? '加载邮件详情超时，请重试'
                     : '网络错误，请重试';

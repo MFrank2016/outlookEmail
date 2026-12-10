@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import json
 import re
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
@@ -3996,8 +3998,34 @@ def resolve_outlook_token_order(third: str, fourth: str,
     return third, fourth
 
 
+ACCOUNT_STRING_PREFIX = 'acct:'
+
+
+def encode_account_string(payload: Dict[str, Any]) -> str:
+    encoded = base64.urlsafe_b64encode(
+        json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    ).decode('ascii')
+    return ACCOUNT_STRING_PREFIX + encoded
+
+
+def decode_account_string_parts(value: str, keys: List[str]) -> Optional[List[str]]:
+    text = str(value or '').strip()
+    if not text.startswith(ACCOUNT_STRING_PREFIX):
+        return None
+    try:
+        raw = base64.urlsafe_b64decode(text[len(ACCOUNT_STRING_PREFIX):].encode('ascii'))
+        payload = json.loads(raw.decode('utf-8'))
+    except Exception:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    return [str(payload.get(key) or '').strip() for key in keys]
+
+
 def parse_account_string(account_str: str, account_format: str = 'client_id_refresh_token') -> Optional[Dict]:
-    parts = [part.strip() for part in account_str.strip().split('----')]
+    parts = decode_account_string_parts(account_str, ['email', 'password', 'client_id', 'refresh_token'])
+    if parts is None:
+        parts = [part.strip() for part in account_str.strip().split('----')]
     if len(parts) < 4 or not parts[0]:
         return None
 
@@ -4019,7 +4047,9 @@ def parse_account_string(account_str: str, account_format: str = 'client_id_refr
 
 
 def parse_outlook_account_string(account_str: str, account_format: str = 'client_id_refresh_token') -> Optional[Dict]:
-    parts = [part.strip() for part in account_str.strip().split('----')]
+    parts = decode_account_string_parts(account_str, ['email', 'password', 'client_id', 'refresh_token'])
+    if parts is None:
+        parts = [part.strip() for part in account_str.strip().split('----')]
     if len(parts) < 4 or not parts[0]:
         return None
 
@@ -4043,7 +4073,9 @@ def parse_outlook_account_string(account_str: str, account_format: str = 'client
 
 
 def parse_imap_account_string(account_str: str, provider: str = 'custom', imap_host: str = '', imap_port: int = 993) -> Optional[Dict]:
-    parts = [part.strip() for part in account_str.strip().split('----')]
+    parts = decode_account_string_parts(account_str, ['email', 'password', 'imap_host', 'imap_port'])
+    if parts is None:
+        parts = [part.strip() for part in account_str.strip().split('----')]
     if len(parts) < 2 or not parts[0]:
         return None
 
@@ -4083,7 +4115,9 @@ def parse_imap_account_string(account_str: str, provider: str = 'custom', imap_h
 
 def parse_account_import(account_str: str, account_format: str = 'client_id_refresh_token',
                          provider: str = 'outlook', imap_host: str = '', imap_port: int = 993) -> Optional[Dict]:
-    provider_key = normalize_provider(provider, account_str.split('----', 1)[0].strip() if account_str else '')
+    email_parts = decode_account_string_parts(account_str, ['email'])
+    email_hint = email_parts[0] if email_parts is not None else (account_str.split('----', 1)[0].strip() if account_str else '')
+    provider_key = normalize_provider(provider, email_hint)
     if provider_key == 'outlook':
         return parse_outlook_account_string(account_str, account_format)
     return parse_imap_account_string(account_str, provider_key, imap_host, imap_port)

@@ -22,23 +22,35 @@ def icloud_payload():
 
 def fetch_icloud_isolated_emails(account, folder, skip, top, local_options=None):
     from concurrent.futures import ThreadPoolExecutor, TimeoutError as ScanTimeout
+    import threading
     primary = dict(account)
     address = primary.pop('icloud_address')
     primary['_icloud_scan_address'] = address
     deadline = time.monotonic() + get_mail_fetch_timeout_seconds()
+    stop_event = threading.Event()
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='icloud-mail-scan')
 
     def bounded(callback, *args, **kwargs):
-        def execute():
-            with app.app_context():
-                return callback(*args, **kwargs)
+        if stop_event.is_set():
+            return {'success': False, 'scan_incomplete': True}
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            return {'success': False}
+            stop_event.set()
+            return {'success': False, 'scan_incomplete': True}
+
+        def execute():
+            if stop_event.is_set():
+                return {'success': False, 'scan_incomplete': True}
+            with app.app_context():
+                if stop_event.is_set():
+                    return {'success': False, 'scan_incomplete': True}
+                return callback(*args, **kwargs)
+
         future = executor.submit(execute)
         try:
             return future.result(timeout=remaining)
         except ScanTimeout:
+            stop_event.set()
             future.cancel()
             return {'success': False, 'scan_incomplete': True}
 

@@ -1987,6 +1987,8 @@
             isLoadingMore = true;
             const nextSkip = Math.max(Number(currentSkip) || 0, Array.isArray(currentEmails) ? currentEmails.length : 0);
             currentSkip = nextSkip;
+            const requestAccount = currentAccount;
+            const requestFolder = currentFolder;
 
             // 在列表底部显示加载状态
             const emailList = document.getElementById('emailList');
@@ -2013,6 +2015,12 @@
                     }
                 );
                 const data = await response.json();
+
+                if (requestAccount !== currentAccount || requestFolder !== currentFolder) {
+                    const loadingEl = document.getElementById('loadingMore');
+                    if (loadingEl) loadingEl.remove();
+                    return;
+                }
 
                 if (data.success && data.emails.length > 0) {
                     // 追加新邮件到列表

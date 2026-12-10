@@ -728,7 +728,7 @@
                     resultEl.style.display = 'block';
                     resultEl.innerHTML = `
                         <div style="color: #dc3545;">
-                            ✗ ${data.error && data.error.message ? data.error.message : (data.error || '表达式无效')}
+                            ✗ ${escapeHtml(data.error && data.error.message ? data.error.message : (data.error || '表达式无效'))}
                         </div>
                     `;
                 }
@@ -1316,7 +1316,11 @@
                                     hideAddAccountModal();
                                     delete accountsCache[groupId];
                                     await loadGroups();
-                                    if (currentGroupId === groupId) await loadAccountsByGroup(groupId);
+                                    if (isTempGroup) {
+                                        await loadTempEmails(true);
+                                    } else {
+                                        await loadAccountsByGroup(groupId, true);
+                                    }
                                 } else {
                                     handleApiError(lastData, '导入临时邮箱失败');
                                 }
