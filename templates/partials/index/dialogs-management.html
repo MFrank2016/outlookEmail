@@ -118,14 +118,6 @@
                                     <div class="form-hint">用于普通 Outlook/IMAP 邮箱读取邮件列表；邮箱较大或 Gmail 响应较慢时可适当调大。</div>
                                 </div>
                                 <div class="form-group">
-                                    <label class="form-label">邮件获取超时</label>
-                                    <div class="input-inline">
-                                        <input type="number" class="form-input" id="mailFetchTimeoutSeconds" min="30" max="300" value="120" placeholder="120">
-                                        <span>秒</span>
-                                    </div>
-                                    <div class="form-hint">用于普通 Outlook/IMAP 邮箱读取邮件列表；邮箱较大或 Gmail 响应较慢时可适当调大。</div>
-                                </div>
-                                <div class="form-group">
                                     <label class="settings-toggle settings-toggle--card">
                                         <input type="checkbox" id="settingsShowAccountCreatedAt" checked>
                                         <span class="form-label">展示创建时间</span>
@@ -934,8 +926,8 @@
                             <span class="release-notice-badge">最新</span>
                         </div>
                         <ul>
-                            <li>邮箱账号列表新增“自定义”排序，支持长按拖动、键盘方向键和菜单上移／下移；调整后的顺序会自动保存。</li>
-                            <li>修复 GPTMail 临时邮箱邮件正文显示空白的问题：详情接口回源补全 HTML 正文，失败时显示纯文本正文。</li>
+                            <li>新增「不加载邮件中的远程图片」开关（默认关闭）：开启后拦截邮件里的跟踪像素和远程样式，防止发件人获取你的 IP 和打开时间；正文上方可逐封放行。分享页和浏览器扩展同步支持。</li>
+                            <li>修复邮件正文下方出现大段空白：正文高度不再随每次调整累加。</li>
                         </ul>
                     </div>
                 </div>
